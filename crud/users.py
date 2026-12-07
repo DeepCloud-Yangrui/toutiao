@@ -7,6 +7,7 @@ from models.users import User, UserToken
 from schemas.users import UserRequest
 from utils import security
 import uuid
+from utils.security import verify_password
 
 # 根据用户名查询数据库
 async def get_user_by_username(username: str,db: AsyncSession):         # 有默认值的参数放在没有默认值参数的前面
@@ -45,3 +46,26 @@ async def create_token(db:AsyncSession,user_id:int):
         await db.refresh(user_token)      # 从数据库读回最新的user
 
     return token
+
+async def authenticate_user(db:AsyncSession,username:str,password:str):
+    # 查询用户是否存在
+    user = await get_user_by_username(username, db)
+    if not user:
+        return None
+    if not security.verify_password(password, user.password):
+        return None
+
+    return user
+
+# 根据token 查询用户 -> 验证token存在 -> token存在才能查询用户
+async def get_user_by_token(token:str,db:AsyncSession):
+    query = select(UserToken).where(UserToken.token == token)
+    result=await db.execute(query)
+    db_token=result.scalar_one_or_none()
+
+    if not db_token or db_token.expires_at < datetime.now():
+        return None
+    select()
+    query=select(User).where(User.id==db_token.user_id)
+    result=await db.execute(query)
+    return result.scalar_one_or_none()

@@ -6,3 +6,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # 密码加密
 def get_hashed_password(password: str):
     return pwd_context.hash(password)
+
+# 密码验证：verify返回值是布尔类型
+def verify_password(plain_password: str, hashed_password: str): # 明文密码和hash密码
+    return pwd_context.verify(plain_password, hashed_password)
