@@ -1,9 +1,12 @@
 # 根据用户名查询数据库
+from datetime import datetime, timedelta
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from models.users import User
+from models.users import User, UserToken
 from schemas.users import UserRequest
 from utils import security
+import uuid
 
 # 根据用户名查询数据库
 async def get_user_by_username(username: str,db: AsyncSession):         # 有默认值的参数放在没有默认值参数的前面
@@ -22,3 +25,23 @@ async def create_user(db: AsyncSession,user_data:UserRequest):
     await db.refresh(user)      # 从数据库读回最新的user
     return user
 
+# 生成token
+async def create_token(db:AsyncSession,user_id:int):
+    # 生成token + 设置过期时间 -> 查询数据库当前用户是否拥有token， 如果有token，更新，；没有，添加token
+    token = str(uuid.uuid4())
+    # timedelta(days=7，hours=2,minutes=30,seconds=10)  # 7天2小时30分钟10秒后过期
+    expires_at=datetime.now()+timedelta(days=7)
+    query = select(UserToken).where(UserToken.user_id == user_id)
+    result = await db.execute(query)
+    user_token = result.scalar_one_or_none()
+
+    if user_token: # 如果存在，更新
+        user_token.token = token
+        user_token.expires_at = expires_at
+    else: # 如果不存在，添加
+        user_token=UserToken(user_id=user_id,token=token,expires_at=expires_at)
+        db.add(user_token)
+        await db.commit()
+        await db.refresh(user_token)      # 从数据库读回最新的user
+
+    return token
